@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมของยูคนเดียว</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border-radius: 2rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+        .btn-bounce:active {
+            transform: scale(0.95);
+        }
+        @keyframes heartBeat {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .heart-icon {
+            animation: heartBeat 1.5s infinite;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container" class="glass-card p-8 w-full max-w-md text-center">
+        <!-- หน้าแรก: ใส่ชื่อ -->
+        <div id="screen-welcome">
+            <div class="text-5xl mb-4">♡</div>
+            <h1 class="text-2xl font-bold text-pink-600 mb-6">อิรัชชัยมาเสะ</h1>
+            <p class="text-gray-600 mb-6">ชื่อไรคับน้อง</p>
+            <input type="text" id="player-name" placeholder="ชื่อเล่นของคุณ..." 
+                class="w-full px-4 py-3 border-2 border-pink-200 rounded-xl mb-4 focus:outline-none focus:border-pink-400 text-center">
+            <button onclick="startGame()" 
+                class="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 rounded-xl shadow-lg btn-bounce">
+                เข้าสู่เกม
+            </button>
+        </div>
+
+        <!-- หน้าเล่นเกม -->
+        <div id="screen-quiz" class="hidden">
+            <div class="flex justify-between items-center mb-6">
+                <span id="current-player" class="text-pink-600 font-semibold"></span>
+                <div class="bg-yellow-100 px-3 py-1 rounded-full flex items-center">
+                    <span class="mr-1">♡</span>
+                    <span id="coin-count" class="font-bold text-yellow-700">0</span>
+                </div>
+            </div>
+            
+            <div class="mb-8">
+                <div class="text-sm text-gray-400 mb-2">ข้อที่ <span id="question-number">1</span></div>
+                <h2 id="question-text" class="text-xl font-bold text-gray-800 leading-relaxed">คำถามกำลังโหลด...</h2>
+            </div>
+
+            <div id="options-container" class="space-y-3">
+                <!-- ตัวเลือกจะแสดงตรงนี้ -->
+            </div>
+
+            <div id="feedback" class="mt-4 h-6 text-sm font-medium transition-opacity duration-300 opacity-0">
+                <!-- ข้อความเวลาตอบผิด -->
+            </div>
+        </div>
+
+        <!-- หน้าสุดท้าย: แลกของรางวัล -->
+        <div id="screen-final" class="hidden">
+            <div class="heart-icon text-6xl mb-6">🎁</div>
+            <h2 class="text-2xl font-bold text-pink-600 mb-2">ยินดีด้วยคับ!</h2>
+            <p class="text-gray-600 mb-6">คุณสะสมเหรียญได้ทั้งหมด <span id="final-coins" class="font-bold text-yellow-600"></span> เหรียญ</p>
+            
+            <div class="bg-pink-50 p-6 rounded-2xl mb-8 border border-pink-100">
+                <p class="text-pink-700 mb-4">มีโปรโมชั่นพิเศษวันนี้เท่านั้น!</p>
+                <button id="redeem-btn" onclick="showOat()" 
+                    class="bg-white border-2 border-pink-500 text-pink-600 px-6 py-3 rounded-full font-bold hover:bg-pink-500 hover:text-white transition-all btn-bounce">
+                    ใช้หัวใจแลกเป็น "โอ้ต" มั้ย?
+                </button>
+            </div>
+        </div>
+
+        <!-- หน้าสรุปผล -->
+        <div id="screen-oat" class="hidden">
+            <div class="text-6xl mb-6">🥰</div>
+            <h2 class="text-3xl font-bold text-pink-600 mb-4">เย้! แลกแระคับ</h2>
+            <p class="text-lg text-gray-700 mb-8 leading-relaxed">
+                ตอนนี้ยูได้ <span class="text-pink-500 font-bold underline">"โอ้ต"</span> ของตัวเองแล้วคับ <br> งดเปลี่ยนคับ ไร้!
+            </p>
+            <div class="text-pink-400 italic"></div>
+        </div>
+    </div>
+
+    <script>
+        let playerName = "";
+        let currentQuestionIndex = 0;
+        let coins = 0;
+
+        // รายการคำถาม (คุณสามารถแก้ไขตรงนี้ได้เลย)
+        const questions = [
+            {
+                q: "ถ้าโอ้ตไม่ใส่แว่นโอ้ตจะมองเห็นมั้ย?",
+                options: ["ชัดแจ๋ว", "เห็น", "ไร้", "เบลอเละ"],
+                answer: 2 // ลำดับที่เริ่มจาก 0 (ในที่นี้คือ 'ในใจเธอ')
+            },
+            {
+                q: "โอ้ตชอบกินอะไรที่สุด?",
+                options: ["ชาบู", "หมูกระทะ", "ช้อกโกแลต", "ส้มตำ"],
+                answer: 2
+            },
+            {
+                q: "โอ้ตชอบยูที่ตรงไหน",
+                options: ["ทุกตรง", "ตรงไหล่", "ตรงแขน", "ตรงคอ"],
+                answer: 0
+            },
+            {
+                q: "คนไหนยุตัวจริง",
+                options: ["ursoat", "24joueciel", "i_mmanaw", "1504ryuu"],
+                answer: 3
+            }
+        ];
+
+        function startGame() {
+            const input = document.getElementById('player-name');
+            if (input.value.trim() === "") {
+                showFeedback("ใส่ชื่อก่อนคับ", "text-red-500");
+                return;
+            }
+            playerName = input.value;
+            document.getElementById('current-player').innerText = "ผู้เล่น: " + playerName;
+            document.getElementById('screen-welcome').classList.add('hidden');
+            document.getElementById('screen-quiz').classList.remove('hidden');
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const qData = questions[currentQuestionIndex];
+            document.getElementById('question-number').innerText = currentQuestionIndex + 1;
+            document.getElementById('question-text').innerText = qData.q;
+            
+            const container = document.getElementById('options-container');
+            container.innerHTML = "";
+            
+            qData.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left px-5 py-4 border-2 border-gray-100 rounded-2xl hover:border-pink-300 hover:bg-pink-50 transition-all font-medium text-gray-700 btn-bounce";
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(index);
+                container.appendChild(btn);
+            });
+            
+            hideFeedback();
+        }
+
+        function checkAnswer(selectedIndex) {
+            const correctIndex = questions[currentQuestionIndex].answer;
+            
+            if (selectedIndex === correctIndex) {
+                // ตอบถูก
+                coins += 10;
+                document.getElementById('coin-count').innerText = coins;
+                
+                currentQuestionIndex++;
+                
+                if (currentQuestionIndex < questions.length) {
+                    loadQuestion();
+                } else {
+                    finishGame();
+                }
+            } else {
+                // ตอบผิด
+                showFeedback("คำตอบยังไม่ถูกนะคับ ลองใหม่ๆ!", "text-red-500");
+            }
+        }
+
+        function showFeedback(msg, colorClass) {
+            const fb = document.getElementById('feedback');
+            fb.innerText = msg;
+            fb.className = `mt-4 h-6 text-sm font-medium transition-opacity duration-300 opacity-100 ${colorClass}`;
+        }
+
+        function hideFeedback() {
+            document.getElementById('feedback').style.opacity = "0";
+        }
+
+        function finishGame() {
+            document.getElementById('screen-quiz').classList.add('hidden');
+            document.getElementById('screen-final').classList.remove('hidden');
+            document.getElementById('final-coins').innerText = coins;
+        }
+
+        function showOat() {
+            document.getElementById('screen-final').classList.add('hidden');
+            document.getElementById('screen-oat').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
